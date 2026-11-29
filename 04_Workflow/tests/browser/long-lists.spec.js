@@ -46,6 +46,15 @@ function bigData() {
 
   // ---- the demo as published: 26 invoices, so the list just spills onto a second page
   await signIn();
+
+  // the overview lists only the first six holds, but Start reviewing walks all of them
+  await p.goto(DEMO + '#/'); await p.waitForSelector('#att-title');
+  const held = Number(((await text(p, '#att-title')).match(/^(\d+) invoices? need/) || [])[1]);
+  ok(held > 6 && (await p.$$eval('#main a.att-row', (r) => r.length)) === 6, `the overview shows six of the ${held} holds and links to the rest`);
+  await p.click('#main .attention a.btn-accent'); await p.waitForSelector('.record-nav .record-step');
+  ok(new RegExp(`^1 of ${held}$`).test((await text(p, '.record-step .hint')).trim()), `Start reviewing says 1 of ${held}, the same count as the overview`);
+  for (let i = 2; i <= 7; i++) { await p.click('.record-nav [data-key="next"]'); await p.waitForFunction((i) => (document.querySelector('.record-step .hint') || {}).textContent === `${i} of ${document.querySelector('.record-step .hint').textContent.split(' of ')[1]}`, i); }
+  ok(new RegExp(`^7 of ${held}$`).test((await text(p, '.record-step .hint')).trim()), 'Next goes past the six on the overview');
   await p.goto(DEMO + '#/invoices'); await p.waitForSelector('.pager');
   const total = await p.evaluate(() => X.docs.length);
   ok((await rowCount(p)) === 25 && new RegExp(`Showing 1 to 25 of ${total} invoices`).test(await text(p, '.pager')), 'the invoice list shows the first 25 and says how many there are');
