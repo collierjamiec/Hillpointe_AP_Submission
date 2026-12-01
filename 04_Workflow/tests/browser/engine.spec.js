@@ -170,6 +170,7 @@ const go = async (p, hash) => { await p.goto(BASE + hash); await p.waitForTimeou
   t = await text(p);
   for (const label of ['Rechecked an invoice (preview)', 'Saved a manual entry for the next run', 'Checked a manual entry', 'Keyed an invoice by hand', 'Cleared a blocker', 'Updated a blocker']) ok(t.includes(label), `audit trail has: ${label}`);
   const rowsText = await text(p, 'table.audit tbody');
+  ok(/OVERPO: Open → Waiting for evidence/.test(rowsText) && !/Open → Open/.test(rowsText), 'blocker update shows the status change once');
   ok((rowsText.match(/Saved a manual entry for the next run/g) || []).length === 1, 'the manual save is listed once (browser and disk entries merged)');
 
   // phone width
