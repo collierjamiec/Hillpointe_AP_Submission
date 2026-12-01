@@ -53,7 +53,8 @@ function auditDetail(e) {
   if (e.type === "recheck.preview") return `${RC_SOURCE[e.source] || e.source}: ${(STATUS[e.was] || { label: e.was }).label} → ${(STATUS[e.result] || { label: e.result }).label}${(e.codes || []).length ? ` (${e.codes.join(", ")})` : ""}; rules ${e.rules_fingerprint}, data ${e.data_fingerprint}. Preview only.`;
   if (e.type === "manual.saved" && e.server) return `Keyed by ${(e.keyed_by || {}).name || "?"}${e.checked_by ? `, checked by ${e.checked_by.name}` : ""}; invoice ${e.invoice_no}, total ${money(cents(e.total))}; ${plural((e.evidence || []).length, "evidence file")}; saved to ${e.folder}`;
   if (e.type === "manual.keyed") return `${e.entry.vendor_name} ${e.entry.invoice_no}, ${money(cents(e.entry.total))}; evidence ${(e.evidence || []).map((f) => `${f.name} (${f.sha256.slice(0, 10)})`).join(", ")}`;
-  if (e.type === "blocker.clear" || e.type === "blocker.update") return `${e.code}: ${e.before} → ${e.after}${(e.files || []).length ? `; files ${e.files.map((f) => `${f.name} (${f.sha256.slice(0, 10)})`).join(", ")}` : ""}`;
+  // blocker.update already stores the whole change in `after` ("Open → Waiting for evidence; target …"), so `before` isn't repeated.
+  if (e.type === "blocker.clear" || e.type === "blocker.update") return `${e.code}: ${e.type === "blocker.update" ? e.after : `${e.before} → ${e.after}`}${(e.files || []).length ? `; files ${e.files.map((f) => `${f.name} (${f.sha256.slice(0, 10)})`).join(", ")}` : ""}`;
   if (e.before !== undefined) return `${e.before} → ${e.after}`;
   return "";
 }
