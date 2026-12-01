@@ -50,6 +50,8 @@ function viewDashboard() {
     focus = { kind: "hold", items: open, title: `${plural(open.length, "invoice")} waiting on the AP team`, sub: "You can read every detail. Sign in as Avery (AP Clerk) or Sam (Admin) to act on them.",
       cta: { href: "#/exceptions", label: "See why they are held" } };
   }
+  // The overview shows the first six, but Start reviewing walks every one, so Previous and Next say "1 of 9", not "1 of 6".
+  listIds = focus.items.map((d) => d.id);
   const codeCounts = {};
   open.forEach((d) => d.codes.forEach((c) => (codeCounts[c] = (codeCounts[c] || 0) + 1)));
   const codeRows = Object.entries(codeCounts).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));

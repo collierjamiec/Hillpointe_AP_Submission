@@ -46,6 +46,11 @@ function bigData() {
 
   // ---- the demo as published: 26 invoices, so the list just spills onto a second page
   await signIn();
+  // The overview lists six holds, but Start reviewing walks all of them.
+  await p.goto(DEMO + '#/'); await p.waitForSelector('.att-head .btn');
+  const held = await p.evaluate(() => X.docs.filter(openHold).length);
+  await p.click('.att-head .btn'); await p.waitForSelector('.record-nav');
+  ok(held > 6 && new RegExp(`\\b1 of ${held}\\b`).test(await text(p, '.record-nav')), `Start reviewing counts all ${held} holds, not just the six on the overview`);
   await p.goto(DEMO + '#/invoices'); await p.waitForSelector('.pager');
   const total = await p.evaluate(() => X.docs.length);
   ok((await rowCount(p)) === 25 && new RegExp(`Showing 1 to 25 of ${total} invoices`).test(await text(p, '.pager')), 'the invoice list shows the first 25 and says how many there are');
