@@ -192,29 +192,31 @@ class BatchServerTests(unittest.TestCase):
         """A statement in an unknown layout is decided before any lookup, so the full run path works without the package."""
         from unittest import mock
         svc = self.ws.BatchService(self.tmp, self.tmp, self.tmp / "state", self.tmp / "runs", self.tmp / "web", ROOT / "config" / "rules.json")
-        batch = svc.create("Statements", self.CLERK, date="2026-11-11")["batch"]
+        day = svc.today()   # create() only takes a date within a day of now, so a fixed date goes stale
+        batch = svc.create("Statements", self.CLERK, date=day)["batch"]
         syn.make_statement(self.tmp / "st.pdf")
         svc.add_file(batch, "statement.pdf", (self.tmp / "st.pdf").read_bytes(), self.CLERK)
         svc.finish_upload(batch, self.CLERK)
         with mock.patch.object(cli, "load_package", return_value=(None, None, None)):
             ev = svc.run(batch, self.CLERK, dry_run=True, event_id="r1")
-        self.assertEqual((ev["run_id"], ev["documents"], ev["counts"]), ("run1_2026-11-11_statements_PREVIEW", 1, {"HOLD": 1}))
+        self.assertEqual((ev["run_id"], ev["documents"], ev["counts"]), (f"run1_{day}_statements_PREVIEW", 1, {"HOLD": 1}))
         info = json.loads((self.tmp / "runs" / ev["run_id"] / "run_info.json").read_text())
         self.assertEqual((info["ran_by"]["role"], info["batch_dir"], info["dry_run"]), ("clerk", f"inbox/{batch}", True))
         self.assertEqual(info["penny_version"], (ROOT / "VERSION").read_text().strip())   # every run says which Penny decided it
         data = json.loads((self.tmp / "web" / "data" / "penny-data.json").read_text())
-        self.assertEqual(data["runs"][0]["label"], "Statements (2026-11-11) preview")
+        self.assertEqual(data["runs"][0]["label"], f"Statements ({day}) preview")
         self.assertEqual(data["documents"]["statement"]["pdf"], "data/pdfs/statement.pdf")
         self.assertEqual(data["batch_log"][-1]["id"], "r1")
 
     @needs_package
     def test_preview_run_writes_a_run_and_refreshes_the_web_data(self):
         svc = self.ws.BatchService(self.tmp, PKG, self.tmp / "state", self.tmp / "runs", self.tmp / "web", ROOT / "config" / "rules.json")
-        batch = svc.create("preview test", self.CLERK, date="2026-11-10")["batch"]
+        day = svc.today()
+        batch = svc.create("preview test", self.CLERK, date=day)["batch"]
         svc.add_file(batch, "inv.pdf", self.pdf, self.CLERK)
         svc.finish_upload(batch, self.CLERK)
         ev = svc.run(batch, self.CLERK, dry_run=True)
-        self.assertEqual(ev["run_id"], "run1_2026-11-10_preview-test_PREVIEW")
+        self.assertEqual(ev["run_id"], f"run1_{day}_preview-test_PREVIEW")
         self.assertTrue(ev["dry_run"])
         self.assertEqual(ev["by"]["name"], "Avery Chen")
         self.assertFalse((self.tmp / "state" / "processed_register.csv").exists())   # a preview never saves the register
