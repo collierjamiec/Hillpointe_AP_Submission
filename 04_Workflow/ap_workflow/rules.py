@@ -432,6 +432,9 @@ class Engine:
         """Hold (COI) when the vendor's insurance certificate expires before the bill date plus any grace days."""
         if doc["kind"] == "credit_memo":
             return
+        if dec.bill_date is None:
+            dec.hold("OTHER", "The document has no date, so the insurance check could not run. Add the date by hand or ask the vendor for a corrected copy.")
+            return
         coi = vendor.get("COI_date")
         grace = int(self.cfg["thresholds"].get("coi_grace_days", 0))
         need = add_days(dec.bill_date, grace)
@@ -540,7 +543,13 @@ class Engine:
         if "cos" not in sc:
             dec.hold("OTHER", f"{sc['number']} is a PO but the document is a pay application.")
             return
-        pa = doc["pay_app"]
+        pa = doc.get("pay_app") or {}
+        need = ("app_no", "period_end", "original_contract", "net_change_cos", "contract_to_date", "completed_to_date",
+                "previous_certificates", "current_due", "this_period_gross", "this_period_retainage")
+        missing = [k.replace("_", " ") for k in need if pa.get(k) is None]
+        if missing:
+            dec.hold("OTHER", "The pay application is missing: " + ", ".join(missing) + ". Its checks could not be finished. Ask the subcontractor for a complete application.")
+            return
         g = lambda k: D(pa[k])
         # change orders
         pending = [c for c in pa["change_orders_billed"] if c not in sc["cos"] or not sc["cos"][c]["executed"]]
