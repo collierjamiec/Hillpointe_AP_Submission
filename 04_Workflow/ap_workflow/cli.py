@@ -144,7 +144,7 @@ def run(package, batch, run_id, state_dir, out_dir, extractor="rules", dry_run=F
     (out / "decisions.json").write_text(json.dumps([d.as_dict() for d in decisions], indent=2), encoding="utf-8")
 
     state_info = (f"Register: `{Path(state_dir).name}/processed_register.csv`. Entered keys now on file: {len(reg.entered())}. "
-                  f"{'DRY RUN: register was not saved.' if dry_run else 'Register saved.'}")
+                  f"{'DRY RUN: register was not saved.' if dry_run else 'Register was not saved because the import check failed.' if errs else 'Register saved.'}")
     write_run_report(out / "run_report.md", run_id, Path(batch).name, decisions, errs, counts, state_info)
 
     log = [{"run_id": run_id, "source_file": d.file, "file_sha256": d.doc["sha256"], "decision": d.status, "codes": ";".join(d.codes),
