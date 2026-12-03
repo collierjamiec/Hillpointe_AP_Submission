@@ -320,6 +320,21 @@ class UnreadableFiles(unittest.TestCase):
         self.assertEqual(doc["kind"], "unreadable")
         self.assertIn("bad layout", doc["unreadable_reason"])
 
+    def test_run_report_says_when_a_failed_preflight_saved_nothing(self):
+        """The register line in run_report.md matches what was saved: yes, not after a failed pre-flight, not in a dry run."""
+        from unittest import mock
+        batch = self.tmp / "batch"
+        self.make_bad(batch)
+        for name, dry_run, errors, line in (("ok", False, [], "Register saved."),
+                                            ("failed", False, ["x"], "Register was not saved because the import check failed."),
+                                            ("dry", True, ["x"], "DRY RUN: register was not saved.")):
+            with mock.patch.object(cli, "load_package", return_value=(None, None, None)), \
+                    mock.patch.object(cli, "validate_intacct", return_value=errors):
+                cli.run(self.tmp, batch, name, self.tmp / name, self.tmp / "out", dry_run=dry_run, quiet=True)
+            report = (self.tmp / "out" / name / "run_report.md").read_text(encoding="utf-8")
+            self.assertTrue(report.rstrip().endswith(line), name)
+            self.assertEqual((self.tmp / name / "processed_register.csv").exists(), line == "Register saved.", name)
+
     def test_run_of_only_bad_files_finishes_without_reference_data(self):
         """The whole pipeline (decisions, exception log, workbook, register) runs on bad files without crashing.
         No reference data is needed because an unreadable file is held before any lookup."""
