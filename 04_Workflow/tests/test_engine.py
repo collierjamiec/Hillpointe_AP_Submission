@@ -278,6 +278,39 @@ class LlmPathTests(unittest.TestCase):
         self.assertEqual(out["refs_customer_ref"]["po"], ["PO2410315-008"])
         self.assertEqual(out["invoice_no"], "X1")
 
+    def test_a_badly_formatted_ai_value_holds_the_file_instead_of_raising(self):
+        """A number, total or date the AI copied badly holds that one file; a good reading still goes through."""
+        from unittest import mock
+        from ap_workflow import llm_extract
+        tmp = Path(tempfile.mkdtemp())
+        try:
+            syn.make_invoice(tmp / "x.pdf")
+            cfg = json.loads((ROOT / "config" / "rules.json").read_text())
+            for reading, kind in (({"lines": [{"desc": "x", "amount": "$5"}]}, "unreadable"), ({"total": "1,234.50", "subtotal": None}, "unreadable"),
+                                  ({"date": "soon"}, "unreadable"), ({"invoice_no": "OK-1"}, "invoice")):
+                with mock.patch.object(llm_extract, "llm_available", return_value=True), \
+                        mock.patch.object(llm_extract, "_call", return_value=reading):
+                    doc = llm_extract.extract(tmp / "x.pdf", cfg, "llm")
+                self.assertEqual(doc["kind"], kind, reading)
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
+
+    def test_missing_date_and_pay_application_fields_are_held_not_raised(self):
+        """A bill with no date and a pay application with fields missing are held with a reason a person can act on."""
+        from ap_workflow.rules import Decision, Engine
+        eng = Engine.__new__(Engine)
+        eng.cfg = {"thresholds": {}, "construction": {}}
+        doc = {"file": "a.pdf", "supdoc_id": "a", "kind": "invoice", "date": ""}
+        dec = Decision(doc)
+        eng._coi(doc, {"COI_date": None}, dec)
+        self.assertEqual(dec.codes, ["OTHER"])
+        self.assertIn("no date", dec.reasons[0])
+        doc = {"file": "b.pdf", "supdoc_id": "b", "kind": "pay_app", "pay_app": {"app_no": 4}}
+        dec = Decision(doc)
+        eng._pay_app(doc, {}, dec, {"cos": {}, "number": "SC1"})
+        self.assertEqual(dec.codes, ["OTHER"])
+        self.assertIn("original contract", dec.reasons[0])
+
     def test_credit_memo_amounts_forced_negative(self):
         from ap_workflow import llm_extract
         out = llm_extract.merge({"refs_customer_ref": {}, "kind": "credit_memo"}, {"kind": "credit_memo", "lines": [{"desc": "x", "amount": "100.00"}]})
